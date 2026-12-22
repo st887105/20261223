@@ -6,7 +6,7 @@
  *  1. 建立 Google 試算表，命名「車城國小｜Canva 有溫度的卡片」
  *  2. 擴充功能 → Apps Script，專案也命名「車城國小｜Canva 有溫度的卡片」，貼上本檔全部內容
  *  3. 執行 setupDatabase()（第一次會要求授權）→ 建好 Students、Config 兩個工作表
- *  4. 到 Config 工作表修改：teacherPwd（教師密碼）、canvaClassUrl（Canva 班級邀請連結）、kpUrl（因材網課程包）、galleryFolder（畫廊資料夾名稱）
+ *  4. 到 Config 工作表確認：teacherPwd（教師密碼，建表時隨機產生）、canvaClassUrl（Canva 班級邀請連結）、kpUrl（因材網課程包）、galleryFolder（畫廊資料夾名稱）
  *  5. 部署 → 新增部署作業 → 網頁應用程式：執行身分「我」、存取權「所有人」
  *  6. 把 Web App 網址貼到 index.html 的 DEFAULT_GAS_URL
  *  ⚠️ 之後改了程式：管理部署作業 → 編輯 → 版本選「新版本」→ 部署（網址不變）
@@ -28,7 +28,7 @@ const STUDENT_HEADERS = ['account', 'name', 'step', 'xp', 'completed',
 const EDITABLE_FIELDS = ['photoType', 'sigChoice', 'sigDone', 'toWho', 'cardType', 'line1', 'line2', 'line3', 'galleryDone', 'sendWay', 'q1', 'q2', 'q3', 'q4', 'rubric', 'reflect1', 'reflect2'];
 
 const CONFIG_DEFAULTS = [
-  ['teacherPwd', 'cc2026', '教師主控台密碼（請務必修改）'],
+  ['teacherPwd', '', '教師主控台密碼（建表時隨機產生，可修改）'],
   ['minReflectChars', '10', '心得每題最少字數'],
   ['canvaClassUrl', 'https://www.canva.com/', 'Canva 教育版班級邀請連結'],
   ['kpUrl', 'https://adl.edu.tw/', '因材網課程包網址'],
@@ -247,13 +247,16 @@ function setupDatabase() {
   if (!cf) cf = ss.insertSheet('Config');
   cf.getRange(1, 1, 1, 3).setValues([['key', 'value', 'note']]);
   const keys = cf.getLastRow() > 1 ? cf.getRange(2, 1, cf.getLastRow() - 1, 1).getValues().map(r => String(r[0])) : [];
-  const add = CONFIG_DEFAULTS.filter(r => keys.indexOf(r[0]) < 0);
+  // 教師密碼第一次建表時隨機產生 6 位數，之後可直接在 Config 修改
+  const add = CONFIG_DEFAULTS.filter(r => keys.indexOf(r[0]) < 0)
+    .map(r => r[0] === 'teacherPwd' ? [r[0], String(Math.floor(100000 + Math.random() * 900000)), r[2]] : r);
   if (add.length) cf.getRange(cf.getLastRow() + 1, 1, add.length, 3).setValues(add);
   cf.setFrozenRows(1);
 
   const def = ss.getSheetByName('工作表1') || ss.getSheetByName('Sheet1');
   if (def && def.getLastRow() === 0 && ss.getSheets().length > 2) ss.deleteSheet(def);
 
-  const msg = '✅ 資料庫建置完成！\n\n1. 到 Config 工作表修改 teacherPwd（教師密碼）、canvaClassUrl（Canva 班級邀請連結）、kpUrl（因材網課程包）、galleryFolder（畫廊資料夾名稱）\n2. 接著部署為網頁應用程式（執行身分：我／存取權：所有人）';
-  try { SpreadsheetApp.getUi().alert(msg); } catch (e) { Logger.log(msg); }
+  const msg = '✅ 資料庫建置完成！\n\n1. 到 Config 工作表確認 teacherPwd（教師密碼，已隨機產生）、canvaClassUrl（Canva 班級邀請連結）、kpUrl（因材網課程包）、galleryFolder（畫廊資料夾名稱）\n2. 接著部署為網頁應用程式（執行身分：我／存取權：所有人）';
+  Logger.log(msg);
+  try { ss.toast('資料庫建置完成，請看 Config 工作表', SYSTEM_NAME, 8); } catch (e) {}
 }
